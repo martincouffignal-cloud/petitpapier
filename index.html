@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Un mot pour toi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;500;600;700&family=Patrick+Hand&family=Reenie+Beanie&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+<style>
+:root {
+  --paper: #f7f4ee;
+  --paper-dark: #ede9df;
+  --line: rgba(160,185,220,0.45);
+  --ink: #1a1a2e;
+  --ink-muted: #5a5870;
+  --bic: #2244aa;
+  --bic-light: rgba(34,68,170,0.12);
+  --red-pen: #c0392b;
+  --pencil: #7a6a5a;
+  --tape: rgba(230,220,180,0.6);
+  --crease: rgba(0,0,0,0.04);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  min-height: 100vh;
+  background: #d4cfc6;
+  background-image:
+    radial-gradient(ellipse at 30% 20%, rgba(180,170,150,0.4) 0%, transparent 60%),
+    radial-gradient(ellipse at 70% 80%, rgba(150,145,135,0.3) 0%, transparent 60%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1rem;
+  font-family: 'Caveat', cursive;
+}
+
+/* Texture grain subtile sur le fond */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.025;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+  background-size: 128px 128px;
+}
+
+.wrap {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 400px;
+}
+
+/* ── Bouton admin discret ── */
+.topbar { display: flex; justify-content: flex-end; margin-bottom: 0.75rem; }
+.admin-btn {
+  font-size: 11px; font-family: 'Caveat', cursive;
+  color: rgba(90,80,70,0.3); background: none; border: none;
+  cursor: pointer; padding: 4px 8px; transition: color 0.2s; letter-spacing: 0.05em;
+}
+.admin-btn:hover { color: var(--pencil); }
+
+/* ══════ FEUILLE DE PAPIER ══════ */
+.paper {
+  background: var(--paper);
+  border-radius: 2px;
+  position: relative;
+  padding: 2.5rem 2rem 2rem;
+  box-shadow:
+    0 1px 2px rgba(0,0,0,0.08),
+    0 4px 12px rgba(0,0,0,0.1),
+    0 12px 32px rgba(0,0,0,0.08);
+  overflow: hidden;
+  animation: unfold 0.5s cubic-bezier(0.34,1.56,0.64,1) both;
+}
+
+/* Lignes de cahier */
+.paper::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 27px,
+    var(--line) 27px,
+    var(--line) 28px
+  );
+  background-position: 0 52px;
+  pointer-events: none;
+}
+
+/* Marge rouge à gauche */
+.paper::after {
+  content: '';
+  position: absolute;
+  left: 48px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: rgba(192,57,43,0.25);
+  pointer-events: none;
+}
+
+/* Pliure centrale horizontale subtile */
+.crease {
+  position: absolute;
+  left: 0; right: 0;
+  top: 50%;
+  height: 1px;
+  background: linear-gradient(to right, transparent, var(--crease) 20%, var(--crease) 80%, transparent);
+  pointer-events: none;
+}
+.crease2 {
+  position: absolute;
+  top: 0; bottom: 0;
+  left: 50%;
+  width: 1px;
+  background: linear-gradient(to bottom, transparent, var(--crease) 20%, var(--crease) 80%, transparent);
+  pointer-events: none;
+}
+
+/* Scotch en haut */
+.tape {
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-1.5deg);
+  width: 64px;
+  height: 22px;
+  background: var(--tape);
+  border-radius: 1px;
+  box-shadow: inset 0 0 0 0.5px rgba(200,185,140,0.5);
+  z-index: 2;
+}
+
+@keyframes unfold {
+  0%   { transform: scaleY(0.1) rotateX(30deg); opacity: 0; }
+  60%  { transform: scaleY(1.02) rotateX(-2deg); opacity: 1; }
+  100% { transform: scaleY(1) rotateX(0deg); opacity: 1; }
+}
+
+/* ── En-tête du mot ── */
+.note-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 1.5rem;
+  padding-left: 4px;
+  position: relative;
+  z-index: 1;
+}
+.note-to {
+  font-family: 'Reenie Beanie', cursive;
+  font-size: 26px;
+  color: var(--bic);
+  line-height: 1;
+}
+.note-day-badge {
+  font-family: 'Patrick Hand', cursive;
+  font-size: 13px;
+  color: var(--red-pen);
+  border: 1.5px solid var(--red-pen);
+  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  line-height: 1.1;
+  flex-shrink: 0;
+}
+.note-day-badge .num { font-size: 16px; font-weight: 700; line-height: 1; }
+.note-day-badge .lbl { font-size: 9px; text-transform: uppercase; letter-spacing: 0.05em; }
+
+/* ── Texte principal ── */
+.note-text {
+  font-family: 'Caveat', cursive;
+  font-size: 24px;
+  font-weight: 500;
+  color: var(--ink);
+  line-height: 1.75;
+  margin-bottom: 1.5rem;
+  position: relative;
+  z-index: 1;
+  min-height: 80px;
+  padding-left: 4px;
+}
+
+/* ── Signature ── */
+.note-sign {
+  font-family: 'Reenie Beanie', cursive;
+  font-size: 22px;
+  color: var(--bic);
+  text-align: right;
+  position: relative;
+  z-index: 1;
+  padding-right: 4px;
+}
+
+/* Petits dessins griffonnés */
+.doodle {
+  position: absolute;
+  font-family: 'Caveat', cursive;
+  color: rgba(34,68,170,0.18);
+  pointer-events: none;
+  z-index: 0;
+  user-select: none;
+}
+.d1 { bottom: 18px; left: 16px; font-size: 22px; transform: rotate(-8deg); }
+.d2 { top: 56px; right: 14px; font-size: 18px; transform: rotate(12deg); color: rgba(192,57,43,0.15); }
+.d3 { bottom: 40px; right: 20px; font-size: 14px; transform: rotate(-4deg); color: rgba(90,80,70,0.15); }
+
+/* ── Compte à rebours ── */
+.paper-small {
+  background: var(--paper-dark);
+  border-radius: 2px;
+  padding: 1rem 1.25rem;
+  margin-top: 0.75rem;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+  overflow: hidden;
+}
+.paper-small::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(
+    to bottom, transparent 0px, transparent 21px, var(--line) 21px, var(--line) 22px
+  );
+  background-position: 0 24px;
+  pointer-events: none;
+}
+.cd-label {
+  font-family: 'Patrick Hand', cursive;
+  font-size: 14px;
+  color: var(--ink-muted);
+  position: relative; z-index: 1;
+}
+.cd-time {
+  font-family: 'Caveat', cursive;
+  font-size: 28px;
+  font-weight: 600;
+  color: var(--bic);
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  position: relative; z-index: 1;
+}
+
+/* ── Points de progression ── */
+.dots-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 0.75rem;
+  flex-wrap: wrap;
+}
+.prog-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: rgba(90,80,70,0.18);
+  transition: background 0.3s;
+}
+.prog-dot.done  { background: var(--bic); }
+.prog-dot.today { background: var(--red-pen); }
+
+/* ── Notif email ── */
+.notif-strip {
+  margin-top: 0.75rem;
+  border-left: 3px solid var(--bic);
+  padding: 0.6rem 0.75rem;
+  background: var(--bic-light);
+  border-radius: 0 4px 4px 0;
+  font-family: 'Patrick Hand', cursive;
+  font-size: 13px;
+  color: var(--bic);
+}
+
+/* ══════ ÉCRAN INSCRIPTION ══════ */
+#screen-register { animation: unfold 0.5s cubic-bezier(0.34,1.56,0.64,1) both; }
+
+.reg-paper {
+  background: var(--paper);
+  border-radius: 2px;
+  padding: 2.5rem 2rem 2rem;
+  position: relative;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.08), 0 4px 12px rgba(0,0,0,0.1), 0 12px 32px rgba(0,0,0,0.08);
+  overflow: hidden;
+  margin-bottom: 0.75rem;
+}
+.reg-paper::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(
+    to bottom, transparent 0px, transparent 27px, var(--line) 27px, var(--line) 28px
+  );
+  background-position: 0 52px;
+  pointer-events: none;
+}
+.reg-paper::after {
+  content: '';
+  position: absolute;
+  left: 48px; top: 0; bottom: 0; width: 1px;
+  background: rgba(192,57,43,0.22);
+  pointer-events: none;
+}
+.reg-title {
+  font-family: 'Reenie Beanie', cursive;
+  font-size: 32px;
+  color: var(--bic);
+  margin-bottom: 0.25rem;
+  position: relative; z-index: 1;
+}
+.reg-sub {
+  font-family: 'Patrick Hand', cursive;
+  font-size: 15px;
+  color: var(--ink-muted);
+  line-height: 1.6;
+  margin-bottom: 1.5rem;
+  position: relative; z-index: 1;
+}
+.field-label {
+  font-family: 'Patrick Hand', cursive;
+  font-size: 13px;
+  color: var(--pencil);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  display: block;
+  margin-bottom: 6px;
+  position: relative; z-index: 1;
+}
+.ink-input {
+  width: 100%;
+  background: transparent;
+  border: none;
+  border-bottom: 1.5px solid var(--bic);
+  outline: none;
+  font-family: 'Caveat', cursive;
+  font-size: 20px;
+  color: var(--ink);
+  padding: 4px 0 6px;
+  margin-bottom: 1.25rem;
+  position: relative; z-index: 1;
+  transition: border-color 0.2s;
+}
+.ink-input:focus { border-color: var(--ink); }
+.ink-input::placeholder { color: rgba(90,80,70,0.35); }
+.btn-note {
+  display: block; width: 100%;
+  background: var(--bic);
+  color: white;
+  border: none;
+  border-radius: 2px;
+  padding: 0.85rem;
+  font-family: 'Caveat', cursive;
+  font-size: 18px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.15s;
+  position: relative; z-index: 1;
+}
+.btn-note:hover { background: #1a3380; }
+.btn-note:active { transform: scale(0.98); }
+.skip-note {
+  font-family: 'Patrick Hand', cursive;
+  font-size: 13px;
+  color: var(--pencil);
+  text-align: center;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  display: block;
+  margin-top: 0.5rem;
+}
+.skip-note:hover { color: var(--bic); }
+
+/* ══════ MOT DE PASSE ══════ */
+#screen-pw { display: none; }
+.pw-paper {
+  background: var(--paper);
+  border-radius: 2px;
+  padding: 2rem;
+  text-align: center;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+  position: relative;
+  overflow: hidden;
+  animation: unfold 0.4s ease both;
+}
+.pw-paper::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(
+    to bottom, transparent 0px, transparent 27px, var(--line) 27px, var(--line) 28px
+  );
+  background-position: 0 40px;
+  pointer-events: none;
+}
+.pw-title {
+  font-family: 'Reenie Beanie', cursive;
+  font-size: 28px;
+  color: var(--bic);
+  margin-bottom: 0.25rem;
+  position: relative; z-index: 1;
+}
+.pw-sub {
+  font-family: 'Patrick Hand', cursive;
+  font-size: 14px;
+  color: var(--ink-muted);
+  margin-bottom: 1.25rem;
+  position: relative; z-index: 1;
+}
+.pw-input-wrap { position: relative; z-index: 1; margin-bottom: 0.5rem; }
+.pw-input-wrap input {
+  width: 100%;
+  background: transparent;
+  border: none;
+  border-bottom: 1.5px solid var(--bic);
+  outline: none;
+  font-family: 'Caveat', cursive;
+  font-size: 24px;
+  color: var(--bic);
+  padding: 4px 0 6px;
+  text-align: center;
+  letter-spacing: 0.25em;
+}
+.pw-error {
+  font-family: 'Patrick Hand', cursive;
+  font-size: 13px;
+  color: var(--red-pen);
+  min-height: 20px;
+  margin-bottom: 0.75rem;
+  position: relative; z-index: 1;
+}
+
+/* ══════ ADMIN ══════ */
+#screen-admin { display: none; animation: unfold 0.4s ease both; }
+
+.admin-paper {
+  background: var(--paper);
+  border-radius: 2px;
+  padding: 1.5rem;
+  margin-bottom: 0.75rem;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+  position: relative;
+  overflow: hidden;
+}
+.admin-paper::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(
+    to bottom, transparent 0px, transparent 27px, var(--line) 27px, var(--line) 28px
+  );
+  background-position: 0 48px;
+  pointer-events: none;
+}
+.admin-paper::after {
+  content: '';
+  position: absolute;
+  left: 40px; top: 0; bottom: 0; width: 1px;
+  background: rgba(192,57,43,0.2);
+  pointer-events: none;
+}
+.admin-head {
+  display: flex; align-items: baseline; justify-content: space-between;
+  margin-bottom: 1rem; position: relative; z-index: 1;
+}
+.admin-title {
+  font-family: 'Reenie Beanie', cursive;
+  font-size: 28px; color: var(--bic);
+}
+.admin-back {
+  font-family: 'Patrick Hand', cursive;
+  font-size: 13px; color: var(--pencil);
+  cursor: pointer; text-decoration: underline; text-underline-offset: 3px;
+}
+.admin-back:hover { color: var(--bic); }
+
+.stats-row {
+  display: flex; gap: 8px; margin-bottom: 1rem; position: relative; z-index: 1;
+}
+.stat-note {
+  flex: 1;
+  background: var(--bic-light);
+  border-radius: 2px;
+  padding: 0.5rem 0.6rem;
+  text-align: center;
+  border: 1px dashed rgba(34,68,170,0.2);
+}
+.stat-n { font-family: 'Caveat', cursive; font-size: 24px; font-weight: 700; color: var(--bic); line-height: 1; }
+.stat-l { font-family: 'Patrick Hand', cursive; font-size: 11px; color: var(--ink-muted); text-transform: uppercase; letter-spacing: 0.06em; }
+
+.section-label {
+  font-family: 'Patrick Hand', cursive;
+  font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em;
+  color: var(--pencil); margin-bottom: 0.5rem;
+  position: relative; z-index: 1;
+}
+
+.msg-list { max-height: 300px; overflow-y: auto; margin-bottom: 0.75rem; position: relative; z-index: 1; }
+.msg-item {
+  display: flex; align-items: flex-start; gap: 8px;
+  border-bottom: 1px solid rgba(160,185,220,0.3);
+  padding: 8px 0;
+  cursor: grab;
+}
+.msg-item:last-child { border-bottom: none; }
+.msg-i-num { font-family: 'Patrick Hand', cursive; font-size: 12px; color: var(--red-pen); min-width: 20px; padding-top: 3px; }
+.msg-i-ta {
+  flex: 1; background: none; border: none; outline: none; resize: none;
+  font-family: 'Caveat', cursive; font-size: 17px; color: var(--ink);
+  line-height: 1.5; overflow: hidden;
+}
+.msg-i-del {
+  background: none; border: none; cursor: pointer;
+  font-family: 'Caveat', cursive; font-size: 18px;
+  color: rgba(90,80,70,0.3); transition: color 0.2s; flex-shrink: 0; padding: 0;
+}
+.msg-i-del:hover { color: var(--red-pen); }
+
+.add-row { display: flex; gap: 8px; margin-bottom: 0.75rem; position: relative; z-index: 1; }
+.add-ta {
+  flex: 1; background: transparent; border: none;
+  border-bottom: 1.5px solid rgba(34,68,170,0.4); outline: none; resize: none;
+  font-family: 'Caveat', cursive; font-size: 18px; color: var(--ink);
+  padding: 4px 0 6px; line-height: 1.5; min-height: 36px;
+  transition: border-color 0.2s;
+}
+.add-ta:focus { border-color: var(--bic); }
+.add-ta::placeholder { color: rgba(90,80,70,0.3); }
+.btn-add {
+  background: var(--bic); color: white; border: none; border-radius: 2px;
+  width: 36px; height: 36px; font-size: 22px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  align-self: flex-end; margin-bottom: 2px; transition: background 0.2s;
+}
+.btn-add:hover { background: #1a3380; }
+
+.import-zone {
+  border: 1.5px dashed rgba(34,68,170,0.25); border-radius: 2px;
+  padding: 0.7rem; text-align: center; cursor: pointer;
+  transition: all 0.2s; margin-bottom: 0.75rem;
+  position: relative; z-index: 1;
+}
+.import-zone:hover { border-color: var(--bic); background: var(--bic-light); }
+.import-zone input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.import-lbl {
+  font-family: 'Patrick Hand', cursive; font-size: 13px; color: var(--ink-muted);
+  pointer-events: none;
+}
+
+.btn-save {
+  display: block; width: 100%; background: var(--bic); color: white; border: none;
+  border-radius: 2px; padding: 0.8rem; font-family: 'Caveat', cursive;
+  font-size: 18px; cursor: pointer; transition: background 0.2s, transform 0.15s;
+  position: relative; z-index: 1;
+}
+.btn-save:hover { background: #1a3380; }
+.btn-save:active { transform: scale(0.98); }
+
+.btn-ghost-note {
+  background: transparent; color: var(--bic);
+  border: 1.5px solid rgba(34,68,170,0.35); border-radius: 2px;
+  padding: 0.6rem 1rem; font-family: 'Caveat', cursive; font-size: 16px;
+  cursor: pointer; transition: all 0.2s; margin-right: 0.5rem; margin-bottom: 0.5rem;
+}
+.btn-ghost-note:hover { background: var(--bic-light); }
+
+.cfg-row { margin-bottom: 10px; position: relative; z-index: 1; }
+.cfg-row label {
+  font-family: 'Patrick Hand', cursive; font-size: 12px; text-transform: uppercase;
+  letter-spacing: 0.08em; color: var(--pencil); display: block; margin-bottom: 3px;
+}
+.cfg-row input {
+  width: 100%; background: transparent; border: none;
+  border-bottom: 1px solid rgba(34,68,170,0.3); outline: none;
+  font-family: 'Patrick Hand', cursive; font-size: 14px; color: var(--ink);
+  padding: 4px 0; transition: border-color 0.2s;
+}
+.cfg-row input:focus { border-color: var(--bic); }
+
+/* Toast */
+.toast {
+  position: fixed; bottom: 2rem; left: 50%;
+  transform: translateX(-50%) translateY(80px);
+  background: var(--ink); color: #f0ece4;
+  font-family: 'Patrick Hand', cursive; font-size: 14px;
+  padding: 0.6rem 1.25rem; border-radius: 2px;
+  transition: transform 0.3s; z-index: 999; white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+}
+.toast.show { transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div class="toast" id="toast"></div>
+
+<div class="wrap">
+  <div class="topbar">
+    <button class="admin-btn" onclick="showPwScreen()">⚙</button>
+  </div>
+
+  <!-- ══ MOT DE PASSE ══ -->
+  <div id="screen-pw">
+    <div class="pw-paper">
+      <div class="tape"></div>
+      <div class="crease"></div><div class="crease2"></div>
+      <div class="pw-title">Zone secrète ✎</div>
+      <p class="pw-sub">Mot de passe SVP</p>
+      <div class="pw-input-wrap">
+        <input type="password" id="pw-input" placeholder="···" onkeydown="if(event.key==='Enter')checkPw()" />
+      </div>
+      <p class="pw-error" id="pw-error"></p>
+      <button class="btn-note" onclick="checkPw()">Entrer →</button>
+      <br><br>
+      <span class="skip-note" onclick="hidePw()">← retour</span>
+    </div>
+  </div>
+
+  <!-- ══ INSCRIPTION EMAIL ══ -->
+  <div id="screen-register">
+    <div class="reg-paper">
+      <div class="tape"></div>
+      <div class="crease"></div><div class="crease2"></div>
+      <div class="doodle d1">♡ ♡</div>
+      <div class="doodle d2">✎</div>
+      <p style="font-family:'Patrick Hand',cursive;font-size:12px;color:var(--red-pen);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:0.5rem;position:relative;z-index:1">Ne pas lire en classe</p>
+      <h1 class="reg-title">un mot pour toi,<br>chaque jour.</h1>
+      <p class="reg-sub">laisse ton email pour recevoir<br>un rappel chaque matin ☻</p>
+      <label class="field-label" for="email-input">ton email</label>
+      <input class="ink-input" type="email" id="email-input" placeholder="toi@..." />
+      <button class="btn-note" onclick="saveEmail()">je veux recevoir mes mots ✓</button>
+    </div>
+    <span class="skip-note" onclick="skipEmail()">continuer sans email →</span>
+  </div>
+
+  <!-- ══ MESSAGE DU JOUR ══ -->
+  <div id="screen-message" style="display:none">
+    <div class="paper">
+      <div class="tape"></div>
+      <div class="crease"></div><div class="crease2"></div>
+      <div class="doodle d1">♡</div>
+      <div class="doodle d2">★</div>
+      <div class="doodle d3">✎✎</div>
+      <div class="note-header">
+        <div class="note-to" id="note-to">Pour toi,</div>
+        <div class="note-day-badge">
+          <span class="num" id="badge-num">1</span>
+          <span class="lbl">jour</span>
+        </div>
+      </div>
+      <p class="note-text" id="msg-text">…</p>
+      <p class="note-sign" id="msg-sign">Xavier x</p>
+    </div>
+
+    <div class="paper-small">
+      <span class="cd-label">prochain mot dans</span>
+      <span class="cd-time" id="countdown">--:--:--</span>
+    </div>
+
+    <div class="dots-row" id="day-dots"></div>
+
+    <div class="notif-strip" id="notif-bar" style="display:none">
+      <span id="notif-text">✉ rappel envoyé chaque matin</span>
+    </div>
+  </div>
+
+  <!-- ══ ADMIN ══ -->
+  <div id="screen-admin">
+    <div class="admin-paper">
+      <div class="admin-head">
+        <div class="admin-title">mes mots ✎</div>
+        <span class="admin-back" onclick="goToReader()">← voir le site</span>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat-note"><div class="stat-n" id="stat-total">0</div><div class="stat-l">total</div></div>
+        <div class="stat-note"><div class="stat-n" id="stat-jour">0</div><div class="stat-l">jour actuel</div></div>
+        <div class="stat-note"><div class="stat-n" id="stat-rest">0</div><div class="stat-l">restants</div></div>
+      </div>
+
+      <div class="section-label">tes mots doux — un par jour, dans l'ordre</div>
+      <div class="msg-list" id="msg-list"></div>
+      <div class="add-row">
+        <textarea class="add-ta" id="new-msg" placeholder="écris un mot doux…" rows="2"
+          onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();addMsg()}"></textarea>
+        <button class="btn-add" onclick="addMsg()">+</button>
+      </div>
+      <div class="import-zone">
+        <input type="file" accept=".txt" onchange="importTxt(event)" />
+        <p class="import-lbl">📂 importer un .txt — un message par ligne</p>
+      </div>
+      <button class="btn-save" onclick="saveMsgs()">💾 sauvegarder</button>
+    </div>
+
+    <div class="admin-paper">
+      <div class="section-label" style="position:relative;z-index:1">notifications email (optionnel — emailjs.com)</div>
+      <div class="cfg-row"><label>Service ID</label><input type="text" id="ejs-s" placeholder="service_xxx"></div>
+      <div class="cfg-row"><label>Template ID</label><input type="text" id="ejs-t" placeholder="template_xxx"></div>
+      <div class="cfg-row"><label>Public Key</label><input type="text" id="ejs-k" placeholder="xxx"></div>
+      <button class="btn-save" onclick="saveEJS()" style="margin-top:0.75rem">sauvegarder config email</button>
+    </div>
+
+    <div class="admin-paper">
+      <div class="section-label" style="position:relative;z-index:1">actions</div>
+      <button class="btn-ghost-note" onclick="simNextDay()">↻ jour suivant</button>
+      <button class="btn-ghost-note" onclick="resetAll()">✕ tout réinitialiser</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const ADMIN_PW    = 'jtm';
+const UNLOCK_HOUR = 0;
+const SENDER      = 'Martin';
+
+const DEFAULT_MSGS = [
+  "Tu es la première pensée de mes matins et la dernière de mes soirs.",
+  "Je t'aime davantage chaque jour qui passe. C'est mathématiquement impressionnant.",
+  "Merci d'être exactement toi. Aucune mise à jour n'est nécessaire.",
+  "Si je devais choisir encore, je te choisirais. Sans hésiter, à chaque fois.",
+  "Tu as le don rare de rendre les jours ordinaires extraordinaires.",
+  "Quelque part, je pense à toi en ce moment. Comme souvent.",
+  "Tu m'as appris que l'amour peut être à la fois calme et immense.",
+  "Ce soir je rentre avec hâte, comme tous les soirs depuis qu'on est ensemble.",
+  "Ton rire est ma mélodie préférée.",
+  "Je ne sais pas ce que j'ai fait pour mériter ta présence dans ma vie, mais je recommencerai.",
+  "Tu es mon endroit préféré dans le monde.",
+  "Les jours avec toi ont une autre saveur. Meilleure.",
+  "Je suis de ton côté. Aujourd'hui et les autres jours.",
+  "Merci pour ta douceur. Elle me nourrit plus que tu ne le sais.",
+  "Tu es une chance que je ne prends pas à la légère."
+];
+
+const S = {
+  get: k=>{ try{ return JSON.parse(localStorage.getItem(k)) }catch{ return null } },
+  set: (k,v)=>localStorage.setItem(k,JSON.stringify(v)),
+  del: k=>localStorage.removeItem(k)
+};
+const K = { email:'lm_e', day:'lm_d', unlocked:'lm_u', msgs:'lm_m', ejs:'lm_ejs' };
+
+function getMsgs(){ return S.get(K.msgs)||DEFAULT_MSGS; }
+function todayStr(){ const d=new Date(); return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate(); }
+function nextUnlock(){ const d=new Date(); d.setDate(d.getDate()+1); d.setHours(UNLOCK_HOUR,0,0,0); return d; }
+function pad(n){ return String(n).padStart(2,'0'); }
+function show(id){ document.getElementById(id).style.display='block'; }
+function hide(id){ document.getElementById(id).style.display='none'; }
+let toastT;
+function toast(msg,ms=2800){
+  clearTimeout(toastT);
+  const el=document.getElementById('toast');
+  el.textContent=msg; el.classList.add('show');
+  toastT=setTimeout(()=>el.classList.remove('show'),ms);
+}
+
+function showPwScreen(){
+  hide('screen-register'); hide('screen-message');
+  show('screen-pw');
+  document.getElementById('pw-error').textContent='';
+  document.getElementById('pw-input').value='';
+  setTimeout(()=>document.getElementById('pw-input').focus(),120);
+}
+function hidePw(){ hide('screen-pw'); init(); }
+function checkPw(){
+  if(document.getElementById('pw-input').value===ADMIN_PW){ hide('screen-pw'); openAdmin(); }
+  else { document.getElementById('pw-error').textContent='mauvais mot de passe !'; document.getElementById('pw-input').value=''; }
+}
+
+function saveEmail(){
+  const email=document.getElementById('email-input').value.trim();
+  if(!email||!email.includes('@')){ toast('adresse invalide !'); return; }
+  S.set(K.email,email); toast('email enregistré !'); showMsg();
+}
+function skipEmail(){ showMsg(); }
+
+function showMsg(){
+  const msgs=getMsgs();
+  let day=S.get(K.day);
+  const last=S.get(K.unlocked), today=todayStr();
+  if(day===null){ day=0; S.set(K.day,0); S.set(K.unlocked,today); }
+  else if(last!==today){ day=Math.min(day+1,msgs.length-1); S.set(K.day,day); S.set(K.unlocked,today); sendEmail(); }
+  hide('screen-register'); hide('screen-pw'); show('screen-message');
+  const text=msgs[day]||msgs[msgs.length-1];
+  document.getElementById('msg-text').textContent=text;
+  document.getElementById('msg-sign').textContent=SENDER+' x';
+  document.getElementById('badge-num').textContent=day+1;
+  renderDots(day,msgs.length);
+  const email=S.get(K.email);
+  if(email){ show('notif-bar'); document.getElementById('notif-text').textContent='✉ rappels → '+email; }
+  startCD();
+}
+function renderDots(cur,total){
+  const c=document.getElementById('day-dots'); c.innerHTML='';
+  const max=Math.min(total,30);
+  for(let i=0;i<max;i++){
+    const d=document.createElement('div');
+    d.className='prog-dot'+(i<cur?' done':i===cur?' today':'');
+    c.appendChild(d);
+  }
+}
+
+let cdInt;
+function startCD(){ clearInterval(cdInt); cdInt=setInterval(tick,1000); tick(); }
+function tick(){
+  const diff=nextUnlock()-new Date();
+  if(diff<=0){ clearInterval(cdInt); location.reload(); return; }
+  const h=Math.floor(diff/3600000),m=Math.floor((diff%3600000)/60000),s=Math.floor((diff%60000)/1000);
+  const el=document.getElementById('countdown');
+  if(el) el.textContent=pad(h)+':'+pad(m)+':'+pad(s);
+}
+
+function sendEmail(){
+  const email=S.get(K.email), cfg=S.get(K.ejs);
+  if(!email||!cfg) return;
+  const msgs=getMsgs(), day=S.get(K.day)||0;
+  emailjs.init(cfg.pk);
+  emailjs.send(cfg.sid,cfg.tid,{ to_email:email, message_of_day:msgs[day]||'', day_number:day+1, site_url:location.href })
+    .catch(e=>console.warn('EmailJS:',e));
+}
+
+let editMsgs=[];
+function openAdmin(){
+  hide('screen-register'); hide('screen-message');
+  show('screen-admin');
+  editMsgs=[...getMsgs()];
+  renderList(); updateStats(); loadEJS();
+}
+function goToReader(){ hide('screen-admin'); init(); }
+
+function renderList(){
+  const list=document.getElementById('msg-list'); list.innerHTML='';
+  editMsgs.forEach((msg,i)=>{
+    const item=document.createElement('div');
+    item.className='msg-item'; item.draggable=true; item.dataset.i=i;
+    item.innerHTML=`<span class="msg-i-num">${i+1}.</span>
+      <textarea class="msg-i-ta" rows="2"></textarea>
+      <button class="msg-i-del" onclick="delMsg(${i})">×</button>`;
+    const ta=item.querySelector('textarea');
+    ta.value=msg;
+    ta.addEventListener('input',()=>{ ta.style.height='auto'; ta.style.height=ta.scrollHeight+'px'; editMsgs[i]=ta.value; });
+    setTimeout(()=>{ ta.style.height='auto'; ta.style.height=ta.scrollHeight+'px'; },0);
+    item.addEventListener('dragstart',()=>{ item._src=true; item.style.opacity='0.4'; });
+    item.addEventListener('dragover',e=>e.preventDefault());
+    item.addEventListener('drop',e=>{ e.preventDefault(); doSwap(i); });
+    item.addEventListener('dragend',()=>{ item.style.opacity='1'; item._src=false; });
+    list.appendChild(item);
+  });
+  updateStats();
+}
+function doSwap(b){
+  const srcEl=[...document.querySelectorAll('.msg-item')].find(el=>el._src);
+  if(!srcEl) return;
+  const a=+srcEl.dataset.i;
+  [editMsgs[a],editMsgs[b]]=[editMsgs[b],editMsgs[a]];
+  renderList();
+}
+function addMsg(){
+  const inp=document.getElementById('new-msg'), t=inp.value.trim();
+  if(!t){ toast('écris quelque chose !'); return; }
+  editMsgs.push(t); inp.value=''; renderList(); toast('ajouté ! pense à sauvegarder.');
+}
+function delMsg(i){
+  if(!confirm('supprimer ce message ?')) return;
+  editMsgs.splice(i,1); renderList(); toast('supprimé.');
+}
+function saveMsgs(){
+  document.querySelectorAll('.msg-i-ta').forEach((ta,i)=>{ if(editMsgs[i]!==undefined) editMsgs[i]=ta.value.trim(); });
+  const clean=editMsgs.filter(Boolean);
+  if(!clean.length){ toast('aucun message !'); return; }
+  S.set(K.msgs,clean); editMsgs=[...clean]; renderList();
+  toast('✓ '+clean.length+' messages sauvegardés');
+}
+function importTxt(e){
+  const f=e.target.files[0]; if(!f) return;
+  const r=new FileReader();
+  r.onload=ev=>{
+    const lines=ev.target.result.split('\n').map(l=>l.trim()).filter(Boolean);
+    if(!lines.length){ toast('fichier vide.'); return; }
+    editMsgs=[...editMsgs,...lines]; renderList(); toast('✓ '+lines.length+' messages importés');
+  };
+  r.readAsText(f); e.target.value='';
+}
+function updateStats(){
+  const t=editMsgs.length||getMsgs().length, d=(S.get(K.day)||0)+1;
+  document.getElementById('stat-total').textContent=t;
+  document.getElementById('stat-jour').textContent=d;
+  document.getElementById('stat-rest').textContent=Math.max(0,t-d);
+}
+function loadEJS(){
+  const c=S.get(K.ejs)||{};
+  document.getElementById('ejs-s').value=c.sid||'';
+  document.getElementById('ejs-t').value=c.tid||'';
+  document.getElementById('ejs-k').value=c.pk||'';
+}
+function saveEJS(){
+  const cfg={ sid:document.getElementById('ejs-s').value.trim(), tid:document.getElementById('ejs-t').value.trim(), pk:document.getElementById('ejs-k').value.trim() };
+  if(!cfg.sid||!cfg.tid||!cfg.pk){ toast('remplis les 3 champs.'); return; }
+  S.set(K.ejs,cfg); toast('✓ config email sauvegardée');
+}
+function simNextDay(){ if(!confirm('simuler le jour suivant ?')) return; S.del(K.unlocked); toast('rechargement…'); setTimeout(()=>location.reload(),800); }
+function resetAll(){ if(!confirm('tout effacer ?')) return; Object.values(K).forEach(k=>S.del(k)); location.reload(); }
+
+function init(){
+  hide('screen-pw'); hide('screen-admin');
+  const email=S.get(K.email), last=S.get(K.unlocked), today=todayStr();
+  if(last===today&&S.get(K.day)!==null){ hide('screen-register'); showMsg(); }
+  else if(!email){ show('screen-register'); hide('screen-message'); }
+  else { showMsg(); }
+}
+init();
+</script>
+</body>
+</html>
